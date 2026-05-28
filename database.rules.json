@@ -1,0 +1,43 @@
+{
+  "rules": {
+    ".read": "auth != null && root.child('superadmins').child(auth.uid).exists()",
+    ".write": "auth != null && root.child('superadmins').child(auth.uid).exists()",
+    
+    "liveInventory": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "kitchenQueue": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "liveCarts": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "realtimeTransfers": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "activeSessions": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "cybercafeSessions": {
+      "$companyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

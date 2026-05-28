@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper: Check if logged in
+    function loggedIn() {
+      return request.auth != null;
+    }
+    
+    // Helper: Check if super admin (based on special collection or custom claim)
+    function isSuperAdmin() {
+      return loggedIn() && 
+        (request.auth.token.superadmin == true || 
+         exists(/databases/$(database)/documents/superadmins/$(request.auth.uid)));
+    }
+    
+    // Helper: Resolve staff data inside tenant
+    function getStaff(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/users/$(request.auth.uid)).data;
+    }
+    
+    // Helper: Check if user belongs to this company
+    function belongsToCompany(companyId) {
+      return loggedIn() && 
+        exists(/databases/$(database)/documents/companies/$(companyId)/users/$(request.auth.uid));
+    }
+    
+    // Helper: Check role permissions
+    function hasPermission(companyId, action) {
+      return belongsToCompany(companyId) && 
+        (get(/databases/$(database)/documents/companies/$(companyId)/users/$(request.auth.uid)).data.permissions[action] == true ||
+         get(/databases/$(database)/documents/companies/$(companyId)/users/$(request.auth.uid)).data.role in ['owner', 'admin']);
+    }
+
+    // Super Admin collections
+    match /superadmins/{uid} {
+      allow read: if loggedIn() && request.auth.uid == uid;
+      allow write: if isSuperAdmin();
+    }
+
+
+    // Flat lookup mapping: maps uid to companyId
+    match /userCompanies/{userId} {
+      allow read: if loggedIn() && (request.auth.uid == userId || isSuperAdmin());
+      allow write: if loggedIn() && (request.auth.uid == userId || isSuperAdmin());
+    }
+    
+    // Main company profiles & sub-collections
+    match /companies/{companyId} {
+      allow read: if belongsToCompany(companyId) || isSuperAdmin();
+      allow create: if loggedIn();
+      allow update, delete: if isSuperAdmin() || (belongsToCompany(companyId) && getStaff(companyId).role in ['owner', 'admin']);
+      
+      match /features/{document} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if isSuperAdmin();
+      }
+      
+      match /branches/{branchId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (belongsToCompany(companyId) && getStaff(companyId).role in ['owner', 'admin', 'manager']);
+      }
+      
+      match /users/{userId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (belongsToCompany(companyId) && getStaff(companyId).role in ['owner', 'admin']);
+      }
+      
+      match /products/{productId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (belongsToCompany(companyId) && hasPermission(companyId, 'canManageInventory'));
+      }
+      
+      match /logs/{logId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow create: if belongsToCompany(companyId) || isSuperAdmin();
+        allow update, delete: if false;
+      }
+      
+      match /receipts/{templateId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if isSuperAdmin() || (belongsToCompany(companyId) && getStaff(companyId).role in ['owner', 'admin', 'manager']);
+      }
+
+      match /transactions/{transactionId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if belongsToCompany(companyId) || isSuperAdmin();
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if belongsToCompany(companyId) || isSuperAdmin();
+      }
+      
+      match /members/{memberId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if belongsToCompany(companyId) || isSuperAdmin();
+      }
+
+      match /cashDrawerLogs/{logId} {
+        allow read: if belongsToCompany(companyId) || isSuperAdmin();
+        allow write: if belongsToCompany(companyId) || isSuperAdmin();
+      }
+    }
+  }
+}
+
